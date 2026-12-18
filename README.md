@@ -1,63 +1,201 @@
 # paper-ripple
 
-**재분석한 결과를 논문 어디까지 반영해야 할까?** · A Codex skill for tracing revised results through a manuscript, from numerical comparisons to claims in the title and conclusions.
+**Trace a revised result through a scientific manuscript.** This Codex skill helps authors find numbers, comparisons, and claims that need another look after a correction or reanalysis.
 
-초록과 표가 서로 일치해도 둘 다 이전 분석 결과일 수 있습니다. `paper-ripple`은 두 버전의 결과를 대조한 뒤, 바뀐 숫자와 그 숫자에 의존하는 문장을 찾아 근거와 수정안을 제시합니다.
+A manuscript can be internally consistent and still describe an earlier result. In the [solar-cell example](examples/solar/), the revised efficiency changes a **10% gain** into a **2% decrease**. The title still says *improves*, and the conclusion still says *outperformed*. Neither sentence contains the old number.
 
-## 예시 · 향상이 감소로 바뀌는 경우
+[Quick start](#quick-start) · [Using Codex](#using-codex) · [Worked examples](#worked-examples) · [Command reference](#command-reference) · [Limitations](#limitations) · [License](#license)
 
-[가상 태양전지 원고](examples/solar/manuscript.md)의 처리군 효율을 다시 분석했습니다. 대조군 평균은 두 판본 모두 18.00%입니다.
+## Quick start
 
-| 평균 안정화 효율 | [초안 자료](examples/solar/v1.csv) | [정정 자료](examples/solar/v2.csv) |
-|---|---:|---:|
-| 처리군 | 19.80% | 17.64% |
-| 처리군 − 대조군 | +1.80%p | −0.36%p |
-| 대조군 대비 상대 변화율 | +10.0% | −2.0% |
+You can use the [Codex skill](SKILL.md) for a manuscript review or run the [Python helper](scripts/ripple.py) on its own for calculations and text searches. The helper uses the Python standard library. It has no package dependencies and reads files without changing them.
 
-- **수정** · 제목의 *improves*와 결론의 *outperformed*를 다시 검토합니다. 초록은 “Devices with interlayer X had a mean stabilized efficiency of 17.6%, 2.0% lower than that of untreated devices.”로 쓸 수 있습니다.
-- **유지** · 두께 19.8 nm와 대조군의 역방향 스캔 최고 효율 19.80%는 서로 다른 측정값입니다.
-- **보류** · 새 평균만으로는 기존 검정 결과인 *p* = 0.004를 확인할 수 없습니다. 새 검정 결과나 재검정에 필요한 자료를 확인합니다.
+### Install for Codex
 
-## Codex에서 사용하기
-
-Git과 Python 3.9 이상이 있는 환경에서 아래 명령으로 설치합니다. 검산 도구는 Python 표준 라이브러리만 사용합니다. 같은 이름의 스킬이 이미 설치되어 있으면 기존 폴더를 먼저 확인하세요.
+The following commands use Git and a POSIX shell, such as Bash or Zsh. The helper has been tested with Python 3.9 and 3.14.
 
 ```sh
 skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
 mkdir -p "$skills_dir"
 git clone https://github.com/jongsu-king/paper-ripple.git "$skills_dir/paper-ripple"
+cd "$skills_dir/paper-ripple"
 ```
 
-새 Codex 대화에 원고와 변경 전후 자료를 첨부하고 기준이 되는 판본을 지정합니다.
+If you already installed the skill from a ZIP, check that folder for local changes before replacing it. If you installed with Git, you can update a clean checkout from its root with `git pull --ff-only`.
 
-> $paper-ripple v1.csv가 초안 자료이고 v2.csv가 확정본이야. manuscript.md의 제목, 초록, 표, 캡션, 결론에서 바뀌어야 할 곳을 찾아줘. 원본은 유지하고 위치, 근거, 영문 대체문을 보여줘.
+Open a new Codex session and invoke `$paper-ripple`. The [skill instructions](SKILL.md) and [Codex interface text](agents/openai.yaml) are in Korean. The example prompts below request an English review.
 
-[스킬의 판단 기준](SKILL.md)은 시료, 조건, 지표 정의, 집계 방식으로 자료를 연결합니다. 숫자가 없는 문장도 검토하고, 수정본을 요청하면 편집 후 남은 이전 값과 비교 방향을 다시 확인합니다.
+### Try the helper without Codex
 
-## 터미널에서 검산하기
+If you already installed the skill above, run the examples from that checkout. Otherwise, clone the repository into your working directory.
 
-저장소 루트에서 다음 명령을 실행할 수 있습니다. `--value`와 `--control`에는 각각 구판 값, 신판 값 순서로 넣습니다. `--term`은 원고에서 함께 찾을 표현입니다.
+```sh
+git clone https://github.com/jongsu-king/paper-ripple.git
+cd paper-ripple
+```
+
+Run this calculation from the repository root. Both pairs are in **old, new** order. The control stayed at 18.00% in both analyses.
+
+```sh
+python3 scripts/ripple.py --value 19.80 17.64 --control 18.00 18.00 --unit '%'
+```
+
+Expected output
+
+```text
+value[%]: 19.8 -> 17.64
+control[%]: 18 -> 18
+difference[pp]: 1.8 -> -0.36
+ratio: 1.1 -> 0.98
+relative[%]: 10 -> -2
+value vs control: > -> <
+```
+
+The last line tells you that the treatment mean went from above the control mean to below it. That reversal is a reason to revisit the title and conclusion.
+
+## Using Codex
+
+Provide the manuscript and identify the evidence behind each version. Attach any captions, supplementary files, or reviewer responses you want included. For a small correction, you can paste the original passage and the corrected result directly into the conversation.
+
+### Request a review
+
+From a Codex workspace containing this repository, try the following prompt.
+
+```text
+$paper-ripple Review examples/solar/manuscript.md in English.
+The draft used examples/solar/v1.csv. Treat examples/solar/v2.csv as final.
+Start with any conclusions that change. For each affected passage, give
+the location, evidence, and a minimal replacement in manuscript style.
+Identify similar-looking values that should stay and any claims that
+need more evidence. Leave the original files untouched.
+```
+
+The skill asks Codex to match observations by sample, condition, metric definition, and aggregation method. It also checks units, reference points, and batch or replicate IDs when relevant. This matters when rows move between versions or one table contains several ways of measuring the same sample.
+
+For each comparison, Codex works from the source values to the derived quantities, then checks how the manuscript describes them. It reviews rankings, thresholds, claims of uniqueness, and causal language even when no number appears in a sentence.
+
+### Request an edited copy
+
+```text
+$paper-ripple Compare examples/energy/v1.tsv with examples/energy/v2.tsv.
+Use v2 as final. Revise examples/energy/draft.tex and save a separate
+copy as checked.tex. Preserve the displayed precision and citation keys.
+Recheck the edited copy and explain in English why any old values remain.
+```
+
+A review request leaves the manuscript unchanged. An editing request can specify the output file, scope, and formatting constraints. For preliminary or unconverged results, identify that status so the review can distinguish a conditional draft from a final correction.
+
+## Worked examples
+
+All data and passages in the examples are synthetic.
+
+### 1. When a benefit changes direction
+
+The [original data](examples/solar/v1.csv) and [revised data](examples/solar/v2.csv) list the groups in different orders. Match the group and illumination before comparing the mean stabilized power conversion efficiency (PCE). The best reverse-scan PCE is a separate measurement.
+
+| Quantity | Original analysis | Revised analysis |
+|---|---:|---:|
+| Mean stabilized PCE, interlayer X | 19.80% | 17.64% |
+| Mean stabilized PCE, untreated | 18.00% | 18.00% |
+| X minus untreated | +1.80 percentage points | −0.36 percentage points |
+| Relative difference from untreated | +10.0% | −2.0% |
+
+The correction to X itself is **−2.16 percentage points** across versions. The revised comparison between groups is **−0.36 percentage points**. To report the relative difference, use the unrounded means, `(17.64 − 18.00) / 18.00 × 100 = −2.0%`. Rounding 17.64% to 17.6% before calculating would give about −2.2%.
+
+Search the manuscript for numerical candidates and a claim that contains no number.
 
 ```sh
 python3 scripts/ripple.py --value 19.80 17.64 --control 18 18 --unit '%' \
-  --term 'outperformed' examples/solar/manuscript.md
+  --term 'outperformed' --term 'improves' examples/solar/manuscript.md
 ```
 
-[에너지 예제](examples/energy/)에서는 절댓값이 49.6에서 50.4 meV로 바뀝니다. 두 값은 eV 단위에서 소수 둘째 자리까지 똑같이 보이지만, 50 meV 미만 기준을 충족하는지는 달라집니다. [초안](examples/energy/draft.tex)과 [수정 예시](examples/energy/revised.tex)를 비교해 보세요.
+A review of the [draft](examples/solar/manuscript.md) should distinguish these decisions.
+
+| Location | Decision | Reason or proposed wording |
+|---|---|---|
+| Title | Revise | “Mean stabilized efficiency of thin-film solar cells with and without interlayer X” avoids implying a benefit. |
+| Abstract | Revise | “Devices with interlayer X had a mean stabilized PCE of 17.6%, 2.0% lower than that of untreated devices.” |
+| Methods | Keep | The 19.8 nm value describes film thickness. |
+| Results | Hold for evidence | The revised means and sample sizes alone cannot establish whether the previous *p* = 0.004 still applies. Obtain the revised test output or the data needed to rerun it. |
+| Table 1 | Revise one cell | Replace 19.80 with 17.64 in the X mean column. Keep the untreated group's best reverse-scan PCE of 19.80. |
+| Figure 2 caption | Revise | Neither group exceeds 19% mean stabilized PCE. The figure itself is absent from the example and remains unchecked. |
+| Conclusion | Revise | X has the lower stabilized mean and the higher best reverse-scan PCE. Describe the two outcomes separately. |
+
+### 2. When rounding hides a threshold crossing
+
+The [energy example](examples/energy/) defines the criterion as `abs(E_A − E_B) < 50 meV`, evaluated before rounding. The dry model changes from −0.0496 to −0.0504 eV. Both display as −0.05 eV, yet their magnitudes fall on opposite sides of the threshold.
 
 ```sh
-python3 scripts/ripple.py --value -0.0496 -0.0504 --unit eV --scale 1000 meV \
-  --term 'criterion' examples/energy/draft.tex examples/energy/revised.tex
+python3 scripts/ripple.py --value -0.0496 -0.0504 --unit eV \
+  --scale 1000 meV --term 'criterion' \
+  examples/energy/draft.tex examples/energy/revised.tex
 ```
 
-[검산 스크립트](scripts/ripple.py)는 파일을 읽어 수치와 검색 후보를 출력합니다. `old/new`는 해당 자리수로 두 값 모두 표시될 수 있음을, `?`는 반올림 경계를, `absolute`는 절댓값으로 일치하는 후보를 뜻합니다. 스크립트는 원고를 고치지 않습니다. 대체문 작성과 문맥 판단은 Codex에서 수행합니다.
+Compare the [draft](examples/energy/draft.tex) and [revised excerpt](examples/energy/revised.tex). Only the wet model now meets the criterion. Model A still has lower energy in both environments. The separate 49.6 meV barrier quoted from prior work stays in place, so a correct revision still produces a match for the old magnitude.
 
-## 검사 범위와 테스트
+## Command reference
 
-- UTF-8 텍스트(Markdown, LaTeX 포함)와 DOCX 본문·표의 일반 텍스트에서 검색합니다. DOCX의 `p` 번호는 XML 문단 순서입니다.
-- PDF, 그림 속 글자, 복잡한 수식, 각주와 변경 추적은 원본에서 별도로 확인하세요.
-- 예제는 모두 합성 자료입니다. 자동 테스트는 검산과 후보 검색 동작을 검사합니다. 실제 연구 원고에서의 정확도는 아직 평가하지 않았습니다.
+Run `python3 scripts/ripple.py --help` for the full syntax. Supply one comparison per invocation. Without file paths, a numerical invocation prints only the calculations.
+
+| Argument | Meaning |
+|---|---|
+| `--value OLD NEW` | Focal result in a common unit across both versions. Enter 18% as `18` when using `--unit '%'`. |
+| `--control OLD NEW` | Reference value in each version. Repeat the value if the control did not change. |
+| `--unit UNIT` | Label for the supplied values. The literal `%` labels absolute differences in percentage points (`pp`). |
+| `--scale FACTOR UNIT` | Also search values, controls, and differences multiplied by a positive factor. Repeat for additional units. |
+| `--term TEXT` | Case-insensitive literal substring. Each term adds matches independently of numerical hits. Term-only searches require a file. |
+| `files` | One or more UTF-8 text files or DOCX documents to inspect. Quote paths that contain spaces. |
+
+For a quick check of qualitative claims, use a term-only search.
+
+```sh
+python3 scripts/ripple.py --term 'exceeded' --term 'outperformed' examples/solar/manuscript.md
+```
+
+### Calculations
+
+For each version, let `V` be the focal value and `C` the control. The helper calculates `V − C`, `V / C`, and `100 × (V / C − 1)`. It withholds the ratio and relative change for a version with a negative focal value or a nonpositive control. Confirm that ratios make sense for the measurement scale before reporting them.
+
+The helper converts decimal inputs to exact fractions for comparisons. A leading `~` marks an approximate decimal rendering in the calculation summary. The manuscript search uses the precision of each printed number to find possible rounded matches. For example, `17.6` admits values within 0.05 of 17.6. The two endpoints are flagged because rounding conventions differ.
+
+### Reading search results
+
+| Marker | Interpretation |
+|---|---|
+| `L22` or `p19` | Line 22 in a text file or XML paragraph 19 in the DOCX main document. The count includes empty paragraphs and paragraphs inside table cells. |
+| `old` or `new` | The printed number could represent that version's result. Check the sample, column, unit, and surrounding text. |
+| `old/new` | Both versions fit the displayed precision. Check claims against the unrounded values. |
+| `(absolute)` | A positive magnitude may describe a negative result, as in “lower by 50.4 meV.” |
+| `?` | The value lies exactly on a rounding boundary. |
+| `INCOMPLETE` | A file could not be fully inspected. The helper reports the error on standard error and continues with the remaining files. |
+
+The final count is the number of matching lines or paragraphs. Several matches on the same line count once. Exit status `0` means the invocation completed, including searches with no hits. Status `1` indicates a file-processing error, and `2` indicates invalid command-line arguments.
+
+## Limitations
+
+- **Evidence selection.** The standalone helper takes explicit values. Codex or the author must identify the relevant rows and columns in the source data. Passing a CSV as a search target scans its text without interpreting its schema.
+- **Candidate matches.** The helper skips unchanged numerical pairs and some common figure and table labels. It cannot determine the meaning of a number or infer units from the surrounding prose. Check each match before editing.
+- **Document coverage.** The helper reads UTF-8 source lines and ordinary text in DOCX body paragraphs and tables. Supply included LaTeX files separately. Review equations, tracked changes, headers, footnotes, figure artwork, scanned pages, and PDFs separately.
+- **Scientific interpretation.** A changed mean alone does not establish significance, uncertainty, or causation. The examples exercise specific failure modes. Accuracy on real manuscripts has not been measured.
+
+## Tests and source
+
+Run the regression suite from the repository root.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
 ```
+
+The [12 tests](tests/test_ripple.py) cover comparisons, changing controls, withheld ratios, rounding boundaries, scientific notation, input errors, text searches, and DOCX tables. The DOCX test builds its own temporary document and checks that the search preserves the file. The tests exercise the Python helper. Review the worked examples separately when evaluating Codex's editorial decisions.
+
+| File | Purpose |
+|---|---|
+| [SKILL.md](SKILL.md) | When to invoke the skill, how to trace evidence, and how to report edits |
+| [agents/openai.yaml](agents/openai.yaml) | Display name, short description, and suggested prompt |
+| [scripts/ripple.py](scripts/ripple.py) | Standard-library arithmetic and document search |
+| [examples/](examples/) | Two synthetic datasets with manuscript excerpts |
+| [tests/test_ripple.py](tests/test_ripple.py) | Reproducible command-line and calculation checks |
+
+## License
+
+[MIT License](LICENSE) · Copyright (c) 2026 jongsu-king
