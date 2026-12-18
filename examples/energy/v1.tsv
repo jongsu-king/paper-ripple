@@ -1,0 +1,3 @@
+model	comparison	quantity	value_eV	status
+dry-A	dry-B	E_A_minus_E_B	-0.0496	final
+wet-A	wet-B	E_A_minus_E_B	-0.0302	final

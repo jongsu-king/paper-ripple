@@ -1,0 +1,4 @@
+interface:
+  display_name: "논문 결과 변경 추적"
+  short_description: "재분석으로 바뀐 수치와 비교 결과를 따라 원고의 수정 지점을 찾습니다"
+  default_prompt: "$paper-ripple 재분석 전후 자료를 비교해 원고에서 고칠 숫자와 결론을 찾고, 근거와 최소 수정안을 보여줘."
