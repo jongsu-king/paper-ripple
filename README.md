@@ -1,12 +1,18 @@
 # paper-ripple
 
+**English** · [한국어](README.ko.md)
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25510781.svg)](https://doi.org/10.5281/zenodo.25510781)
 
 **Trace a revised result through a scientific manuscript.** This Codex skill helps authors find numbers, comparisons, and claims that need another look after a correction or reanalysis.
 
 A manuscript can be internally consistent and still describe an earlier result. In the [solar-cell example](examples/solar/), the revised efficiency changes a **10% gain** into a **2% decrease**. The title still says *improves*, and the conclusion still says *outperformed*. Neither sentence contains the old number.
 
-[Quick start](#quick-start) · [Using Codex](#using-codex) · [Worked examples](#worked-examples) · [Command reference](#command-reference) · [Limitations](#limitations) · [Citation](#citation) · [License](#license)
+![Map from one revised source value to five recalculated results, nine manuscript passages and the decision for each: six passages to revise, one on hold and two to keep](docs/images/ripple-map.en.png)
+
+*One changed mean in the synthetic solar-cell example and the passages it reaches. The locations and the way each passage was found come from `scripts/ripple.py`. The decisions are explained in [the worked example](#1-when-a-benefit-changes-direction).*
+
+[Quick start](#quick-start) · [Using Codex](#using-codex) · [Worked examples](#worked-examples) · [How it works](#how-it-works) · [Command reference](#command-reference) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Tests and source](#tests-and-source) · [Citation](#citation) · [License](#license)
 
 ## Quick start
 
@@ -102,6 +108,10 @@ The [original data](examples/solar/v1.csv) and [revised data](examples/solar/v2.
 | X minus untreated | +1.80 percentage points | −0.36 percentage points |
 | Relative difference from untreated | +10.0% | −2.0% |
 
+![Line chart of mean stabilized PCE: interlayer X falls from 19.80% to 17.64% and crosses below the untreated devices, which stay at 18.00%](docs/images/solar-change.en.png)
+
+*The two means in both versions of the synthetic data. X was 10.0% above the untreated devices and is now 2.0% below them. It also drops under the 19% named in the Figure 2 caption.*
+
 The correction to X itself is **−2.16 percentage points** across versions. The revised comparison between groups is **−0.36 percentage points**. To report the relative difference, use the unrounded means, `(17.64 − 18.00) / 18.00 × 100 = −2.0%`. Rounding 17.64% to 17.6% before calculating would give about −2.2%.
 
 Search the manuscript for numerical candidates and a claim that contains no number.
@@ -110,6 +120,21 @@ Search the manuscript for numerical candidates and a claim that contains no numb
 python3 scripts/ripple.py --value 19.80 17.64 --control 18 18 --unit '%' \
   --term 'outperformed' --term 'improves' examples/solar/manuscript.md
 ```
+
+The calculation summary is the same as in [Quick start](#try-the-helper-without-codex). The candidates follow it. The helper also prints the source line under each one, which is left out here.
+
+```text
+examples/solar/manuscript.md:L1  term=improves
+examples/solar/manuscript.md:L4  19.8 value[%]=old | 10.0 relative[%]=old
+examples/solar/manuscript.md:L7  19.8 value[%]=old
+examples/solar/manuscript.md:L10  19.80 value[%]=old | 1.80 difference[pp]=old
+examples/solar/manuscript.md:L16  19.80 value[%]=old
+examples/solar/manuscript.md:L17  19.80 value[%]=old
+examples/solar/manuscript.md:L22  term=outperformed
+examples/solar/manuscript.md: 7 candidate lines/paragraphs
+```
+
+Two of the seven are false leads. Line 7 is a film thickness of 19.8 nm, and line 16 is the best scan of the untreated group. The search also misses one passage. The Figure 2 caption on line 19 says that only X *exceeded* 19%, and neither search term occurs there. This is why the manuscript has to be read again with the numbers set aside.
 
 A review of the [draft](examples/solar/manuscript.md) should distinguish these decisions.
 
@@ -127,13 +152,57 @@ A review of the [draft](examples/solar/manuscript.md) should distinguish these d
 
 The [energy example](examples/energy/) defines the criterion as `abs(E_A − E_B) < 50 meV`, evaluated before rounding. The dry model changes from −0.0496 to −0.0504 eV. Both display as −0.05 eV, yet their magnitudes fall on opposite sides of the threshold.
 
+![Number line in meV: the dry model moves from 49.6 to 50.4 and crosses the 50 meV criterion, while both values lie in the band that prints as 0.05 eV; the wet model stays at 30.2](docs/images/energy-threshold.en.png)
+
+*The dry model crosses the criterion, and the printed −0.05 eV does not change. The data are synthetic.*
+
 ```sh
 python3 scripts/ripple.py --value -0.0496 -0.0504 --unit eV \
   --scale 1000 meV --term 'criterion' \
   examples/energy/draft.tex examples/energy/revised.tex
 ```
 
+```text
+value[eV]: -0.0496 -> -0.0504
+value[meV]: -49.6 -> -50.4
+```
+
+![Line-by-line comparison of draft.tex and revised.tex with the matches that ripple.py reports under each line; the title, the dry-model value and the last claim change, and the 49.6 meV from prior work stays](docs/images/energy-before-after.png)
+
+*The two excerpts compared line by line. Red lines are the draft and green lines are the revision. The blue text is what `ripple.py` reports for that line with the command above.*
+
 Compare the [draft](examples/energy/draft.tex) and [revised excerpt](examples/energy/revised.tex). Only the wet model now meets the criterion. Model A still has lower energy in both environments. The separate 49.6 meV barrier quoted from prior work stays in place, so a correct revision still produces a match for the old magnitude.
+
+## How it works
+
+The skill and the helper divide the work. The helper calculates and searches. Choosing the evidence and judging each sentence stay with Codex and the author.
+
+```mermaid
+flowchart LR
+    A["Old and new values<br/>--value, --control"] --> B["Exact arithmetic<br/>metrics()"]
+    B --> C["Value, difference,<br/>ratio, relative change"]
+    D["Manuscript<br/>UTF-8 text or DOCX"] --> E["Numbered lines<br/>or paragraphs"]
+    C --> F["Compare printed numbers<br/>matches()"]
+    E --> F
+    E --> G["Find literal words<br/>--term"]
+    F --> H["Candidate list"]
+    G --> H
+    H --> I{"Read in context"}
+    I --> J["Revise"]
+    I --> K["Keep"]
+    I --> L["Hold for evidence"]
+```
+
+| Step | Who does it | Where |
+|---|---|---|
+| Match rows by sample, condition, metric and aggregation | Codex or the author | [`SKILL.md`](SKILL.md) |
+| Recalculate differences, ratios and relative changes in each version | Helper | `metrics()` in [`scripts/ripple.py`](scripts/ripple.py) |
+| Number the lines or the DOCX paragraphs | Helper | `lines()`, `paragraphs()` |
+| Find printed numbers that could be the old or the new result | Helper | `matches()`, `scan()` |
+| Find claims without numbers | Codex or the author. `--term` helps with known words. | [`SKILL.md`](SKILL.md) |
+| Decide to revise, keep or hold | Codex proposes, the author decides | – |
+
+A printed number `p` matches a result `x` when they differ by at most half a unit in the last printed digit. With `d` decimal places that is `|x − p| ≤ 0.5 × 10^(−d)`. So `17.6` matches 17.64, and `17.60` does not. Thousands separators, the Unicode minus sign and scientific notation such as `1.2e-3` are read. If a result is negative and the text prints a positive number, the magnitudes are compared as well, because authors write "lower by 50.4 meV". A pair that did not change between versions is left out of the search.
 
 ## Command reference
 
@@ -173,12 +242,35 @@ The helper converts decimal inputs to exact fractions for comparisons. A leading
 
 The final count is the number of matching lines or paragraphs. Several matches on the same line count once. Exit status `0` means the invocation completed, including searches with no hits. Status `1` indicates a file-processing error, and `2` indicates invalid command-line arguments.
 
+### Inputs and outputs
+
+| File | How it is read | Location shown |
+|---|---|---|
+| `.docx` | Text of every paragraph in the main document, including table cells | `p19` |
+| Any other file, such as `.tex`, `.md`, `.txt` or `.csv` | UTF-8 text, one line at a time | `L22` |
+
+Results go to standard output and file errors to standard error. The helper writes no files.
+
 ## Limitations
 
 - **Evidence selection.** The standalone helper takes explicit values. Codex or the author must identify the relevant rows and columns in the source data. Passing a CSV as a search target scans its text without interpreting its schema.
 - **Candidate matches.** The helper skips unchanged numerical pairs and some common figure and table labels. It cannot determine the meaning of a number or infer units from the surrounding prose. Check each match before editing.
 - **Document coverage.** The helper reads UTF-8 source lines and ordinary text in DOCX body paragraphs and tables. Supply included LaTeX files separately. Review equations, tracked changes, headers, footnotes, figure artwork, scanned pages, and PDFs separately.
 - **Scientific interpretation.** A changed mean alone does not establish significance, uncertainty, or causation. The examples exercise specific failure modes. Accuracy on real manuscripts has not been measured.
+
+## Troubleshooting
+
+| What you see | Cause and fix |
+|---|---|
+| `INCOMPLETE …: No such file or directory` | The path is wrong. The examples assume that you run the command from the repository root. |
+| `INCOMPLETE …: 'utf-8' codec can't decode …` or `expected UTF-8 text or DOCX` | The file is a PDF, an old `.doc` or text in another encoding. Save it as UTF-8 text or `.docx`. |
+| `INCOMPLETE …: File is not a zip file` | The file is named `.docx` but is not one. |
+| `provide --value OLD NEW, or --term with at least one document` | `--control`, `--unit` or `--scale` needs `--value`, and a search by `--term` alone needs a file. |
+| `ratio: n/a` | The focal value is negative or the control is zero or negative in that version. The ratio is withheld on purpose. |
+| A phrase is in the text but `--term` misses it | Each line is searched separately, so a phrase that wraps onto the next line is not found. Search for one distinctive word. |
+| Many unrelated matches | Numbers with few digits, such as `2` or `20`, fit many results. Use the column, unit and surrounding words to decide. |
+
+To report a problem, please [open an issue](https://github.com/jongsu-king/paper-ripple/issues) with the command, the output and a short invented passage that shows it. Do not post unpublished text or data.
 
 ## Tests and source
 
@@ -190,6 +282,20 @@ python3 -B -m unittest discover -s tests -v
 
 The [12 tests](tests/test_ripple.py) cover comparisons, changing controls, withheld ratios, rounding boundaries, scientific notation, input errors, text searches, and DOCX tables. The DOCX test builds its own temporary document and checks that the search preserves the file. The tests exercise the Python helper. Review the worked examples separately when evaluating Codex's editorial decisions.
 
+| Item | Status |
+|---|---|
+| Helper tests | 12 pass with Python 3.9.6 and 3.14.7 on macOS |
+| Commands and output in this README | Run on the files in `examples/` |
+| Windows and Linux | No test run is recorded in this repository |
+| Editorial decisions made with the skill | Not measured |
+| Accuracy on real manuscripts | Not measured |
+
+The pictures are drawn from the example files and the helper's own functions. To redraw them, install `matplotlib` and Pillow and run:
+
+```sh
+python3 docs/make_figures.py
+```
+
 | File | Purpose |
 |---|---|
 | [SKILL.md](SKILL.md) | When to invoke the skill, how to trace evidence, and how to report edits |
@@ -197,6 +303,7 @@ The [12 tests](tests/test_ripple.py) cover comparisons, changing controls, withh
 | [scripts/ripple.py](scripts/ripple.py) | Standard-library arithmetic and document search |
 | [examples/](examples/) | Two synthetic datasets with manuscript excerpts |
 | [tests/test_ripple.py](tests/test_ripple.py) | Reproducible command-line and calculation checks |
+| [docs/](docs/) | Pictures for the two READMEs and the script that draws them |
 
 ## Citation
 
