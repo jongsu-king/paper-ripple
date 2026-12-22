@@ -1,10 +1,12 @@
 # paper-ripple
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25510781.svg)](https://doi.org/10.5281/zenodo.25510781)
+
 **Trace a revised result through a scientific manuscript.** This Codex skill helps authors find numbers, comparisons, and claims that need another look after a correction or reanalysis.
 
 A manuscript can be internally consistent and still describe an earlier result. In the [solar-cell example](examples/solar/), the revised efficiency changes a **10% gain** into a **2% decrease**. The title still says *improves*, and the conclusion still says *outperformed*. Neither sentence contains the old number.
 
-[Quick start](#quick-start) · [Using Codex](#using-codex) · [Worked examples](#worked-examples) · [Command reference](#command-reference) · [Limitations](#limitations) · [License](#license)
+[Quick start](#quick-start) · [Using Codex](#using-codex) · [Worked examples](#worked-examples) · [Command reference](#command-reference) · [Limitations](#limitations) · [Citation](#citation) · [License](#license)
 
 ## Quick start
 
@@ -195,6 +197,16 @@ The [12 tests](tests/test_ripple.py) cover comparisons, changing controls, withh
 | [scripts/ripple.py](scripts/ripple.py) | Standard-library arithmetic and document search |
 | [examples/](examples/) | Two synthetic datasets with manuscript excerpts |
 | [tests/test_ripple.py](tests/test_ripple.py) | Reproducible command-line and calculation checks |
+
+## Citation
+
+If you use this software, please cite it:
+
+> Lim, J. (2026). *paper-ripple: tracing revised results through a scientific manuscript* (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.25510782
+
+- All versions (always resolves to the latest): [10.5281/zenodo.25510781](https://doi.org/10.5281/zenodo.25510781)
+- Version 0.1.0: [10.5281/zenodo.25510782](https://doi.org/10.5281/zenodo.25510782)
+- Machine-readable metadata: [CITATION.cff](CITATION.cff)
 
 ## License
 
