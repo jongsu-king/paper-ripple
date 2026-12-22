@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "paper-ripple: tracing revised results through a scientific manuscript"
+abstract: "Codex skill and command-line helper that trace a corrected or reanalysed result through a manuscript, from recalculated comparisons to the numbers and claims in the abstract, tables, captions and conclusions that need another look."
+type: software
+version: "0.1.0"
+date-released: "2026-12-22"
+license: MIT
+repository-code: "https://github.com/jongsu-king/paper-ripple"
+url: "https://github.com/jongsu-king/paper-ripple"
+authors:
+  - family-names: Lim
+    given-names: Jongsu
+keywords:
+  - scientific writing
+  - manuscript revision
+  - reproducibility
+  - rounding
+  - research integrity
+  - agent skill
+  - Codex
+  - Python

@@ -1,0 +1,30 @@
+{
+  "title": "paper-ripple: tracing revised results through a scientific manuscript",
+  "description": "<p>A Codex skill and a small Python helper for tracing a corrected or reanalysed result through a scientific manuscript. The skill guides an agent to match observations between two versions of the data, recompute differences, ratios and relative changes, and find the passages that depend on them, including claims that contain no number. The helper does the arithmetic with exact fractions and searches UTF-8 text and DOCX files for printed values that could be rounded forms of the old or new result. It reads files without changing them and uses only the Python standard library. The included examples are synthetic, and accuracy on real manuscripts has not been measured. Skill instructions are in Korean; the README is in English.</p>",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Lim, Jongsu"
+    }
+  ],
+  "keywords": [
+    "scientific writing",
+    "manuscript revision",
+    "reproducibility",
+    "rounding",
+    "research integrity",
+    "agent skill",
+    "Codex",
+    "Python"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/jongsu-king/paper-ripple",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ]
+}
